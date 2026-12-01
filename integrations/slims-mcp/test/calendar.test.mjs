@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {timingSafeEqual} from 'node:crypto';
@@ -75,4 +76,8 @@ test('stale server fingerprint fails closed, without a generic-route retry', asy
   assert.equal(out.isError,true);
   assert.match(out.content[0].text, /abm_event_changed/);
   assert.equal(mock.mock.callCount(),1);
+});
+
+test('recovered OAuth source has no unresolved bundle helper', () => {
+  assert.doesNotMatch(readFileSync(new URL('../src/oauth.mjs', import.meta.url), 'utf8'), /\b__name\(/);
 });

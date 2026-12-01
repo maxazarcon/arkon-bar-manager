@@ -8,7 +8,7 @@ export default new OAuthResourceServer({
     authorization_servers: [env.AUTH_SERVER_URL]
   },
   requiredScopes: ["mcp:read"],
-  validateToken: /* @__PURE__ */ __name((env2) => env2.AUTH_SERVER.validateToken, "validateToken"),
+  validateToken: (env2) => env2.AUTH_SERVER.validateToken,
   handler: {
     async fetch(request, env2, ctx) {
       if (!ctx.auth?.scope?.includes("mcp:read")) {
