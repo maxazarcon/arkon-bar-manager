@@ -2,12 +2,25 @@
   "name": "slims-event-mcp",
   "main": "src/oauth.mjs",
   "compatibility_date": "2026-10-30",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "workers_dev": true,
-  "observability": {"enabled":true},
+  "observability": {
+    "enabled": true
+  },
   "vars": {
     "MCP_SERVER_URL": "https://slims-event-mcp.arkoninteractive.workers.dev/mcp",
-    "AUTH_SERVER_URL": "https://slims-event-auth.arkoninteractive.workers.dev"
+    "AUTH_SERVER_URL": "https://auth.slimsdivebar.com",
+    "WP_API_MODE": "agent-v1"
   },
-  "services":[{"binding":"AUTH_SERVER","service":"slims-event-auth"}]
+  "services": [
+    {
+      "binding": "AUTH_SERVER",
+      "service": "slims-event-auth"
+    }
+  ],
+  "browser": {
+    "binding": "BROWSER"
+  }
 }

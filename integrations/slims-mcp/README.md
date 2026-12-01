@@ -58,3 +58,27 @@ The site owner must create a **dedicated WordPress Application Password**. Do th
 ## Tool list
 
 `connection_status`, `list_events`, `get_event`, `list_categories`, `create_event_draft`, `update_event_draft`, `upload_flyer`, `preview_event`, `publish_event`.
+
+
+## Guarded live calendar changes
+
+The Worker and WordPress plugin are versioned together in this repository. The
+resource Worker uses the existing auth service, browser binding and restricted
+WordPress agent credentials. Keep those values in Cloudflare; never add secrets
+to this repository or replace the auth Worker when deploying resource-only edits.
+
+- Deploy the WordPress plugin containing the checked calendar endpoints before
+  activating the corresponding resource Worker. Test on an isolated WordPress
+  instance, including stale fingerprints, duplicate date protection, cancellation
+  approval, and preserving unrelated recurring occurrences.
+- `reschedule_event` moves one upcoming, published, unlocked one-off in place.
+  Supply the fingerprint from `get_event`, the new local date, and optional times.
+- `unpublish_event` requests a return to draft without deleting the original
+  record. A pending owner approval is not a completed change.
+- Use `dry_run: true` first. Read back both the event and the resulting calendar
+  dates after execution. Do not use a generic WordPress write or create a second
+  post as fallback. Only mark a source tracker line complete after verification.
+- After deploying, verify OAuth, tool discovery, and the existing read/preview
+  routes as well as both new dry runs. Keep the prior deploy and plugin backup
+  available for rollback. Do not attempt a production test mutation on an event
+  that has not been approved.

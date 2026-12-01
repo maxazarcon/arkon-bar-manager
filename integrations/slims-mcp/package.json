@@ -1,15 +1,16 @@
 {
   "name": "slims-event-mcp",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.1",
   "type": "module",
   "scripts": {
     "deploy:auth": "wrangler deploy -c auth-server/wrangler.jsonc",
     "deploy:mcp": "wrangler deploy -c wrangler.jsonc",
-    "check": "node --check src/index.mjs && node --check src/oauth.mjs && node --check auth-server/src/index.mjs"
+    "check": "for f in src/*.mjs auth-server/src/*.mjs; do node --check \"$f\" || exit 1; done && node --test test/*.test.mjs"
   },
   "dependencies": {
-    "@cloudflare/workers-oauth-provider": "^1.0.0"
+    "@cloudflare/workers-oauth-provider": "^1.0.0",
+    "@cloudflare/puppeteer": "1.4.0"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

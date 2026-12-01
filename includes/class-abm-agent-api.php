@@ -227,6 +227,8 @@ class ABM_Agent_API {
 			array( "/events/{$id}", 'POST', 'update_event', $write ),
 			array( "/events/{$id}/update-draft", 'POST', 'update_draft', $write ),
 			array( "/events/{$id}/update-checked", 'POST', 'update_checked', $write ),
+			array( "/events/{$id}/reschedule-checked", 'POST', 'reschedule_checked', $write ),
+			array( "/events/{$id}/unpublish-checked", 'POST', 'unpublish_checked', $write ),
 			array( "/events/{$id}/status", 'POST', 'set_status', $write ),
 			array( "/events/{$id}/publish-reviewed", 'POST', 'publish_reviewed', $write ),
 			array( "/events/{$id}/trash", 'POST', 'trash_event', $write ),
@@ -516,6 +518,36 @@ class ABM_Agent_API {
 			return new WP_Error( 'abm_invalid_field', __( 'Supply event details only; dates, recurrence and status cannot be changed here.', 'arkon-bar-manager' ), array( 'status' => 400 ) );
 		}
 		return $this->respond( 'update', $params, $request, 200, array( 'event_fingerprint' => $fingerprint ) );
+	}
+
+	/** Move a reviewed, published one-off without replacing its identity. */
+	public function reschedule_checked( $request ) {
+		return $this->checked_calendar_change( $request, 'update', array( 'date', 'start_time', 'end_time' ), array( 'date' ) );
+	}
+
+	/** Take a reviewed, published one-off back to draft; retain owner review. */
+	public function unpublish_checked( $request ) {
+		return $this->checked_calendar_change( $request, 'set_status', array(), array() );
+	}
+
+	private function checked_calendar_change( $request, $op, array $allowed, array $required ) {
+		$fingerprint = $request->get_param( 'fingerprint' );
+		if ( ! is_string( $fingerprint ) || ! preg_match( '/^[a-f0-9]{64}$/D', $fingerprint ) ) {
+			return new WP_Error( 'abm_invalid_fingerprint', __( 'An event fingerprint is required.', 'arkon-bar-manager' ), array( 'status' => 400 ) );
+		}
+		$params = $this->params( $request );
+		unset( $params['fingerprint'] );
+		if ( array_diff( array_keys( $params ), array_merge( array( 'id' ), $allowed ) )
+			|| array_diff( $required, array_keys( $params ) ) ) {
+			return new WP_Error( 'abm_invalid_field', __( 'Supply only the fields accepted for this calendar operation.', 'arkon-bar-manager' ), array( 'status' => 400 ) );
+		}
+		if ( 'set_status' === $op ) {
+			$params['status'] = 'draft';
+		}
+		return $this->respond( $op, $params, $request, 200, array(
+			'event_fingerprint' => $fingerprint,
+			'published_one_off' => true,
+		) );
 	}
 
 	/** @param WP_REST_Request $request Request. */

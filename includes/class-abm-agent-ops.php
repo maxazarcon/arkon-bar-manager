@@ -251,7 +251,7 @@ class ABM_Agent_Ops {
 			return $review;
 		}
 
-		$plan = 0 === strpos( $op, 'category_' ) ? self::plan_category( $op, $p ) : self::plan_event( $op, $p );
+		$plan = 0 === strpos( $op, 'category_' ) ? self::plan_category( $op, $p ) : self::plan_event( $op, $p, $opts );
 		if ( is_wp_error( $plan ) ) {
 			return $plan;
 		}
@@ -471,7 +471,7 @@ class ABM_Agent_Ops {
 	 * @param array  $p  Parameters.
 	 * @return array|WP_Error
 	 */
-	private static function plan_event( $op, array $p ) {
+	private static function plan_event( $op, array $p, array $opts = array() ) {
 		$type      = get_post_type_object( ABM_POST_TYPE );
 		$creating  = 'create' === $op;
 		$post      = null;
@@ -512,6 +512,13 @@ class ABM_Agent_Ops {
 		$rows   = $id ? ABM_Occurrences::rows_for( $id ) : array();
 		$dates  = array_column( $rows, 'date' );
 		$locked = $id ? ABM_Occurrences::is_protected_explicit( $id, count( $rows ) ) : false;
+
+		if ( ! empty( $opts['published_one_off'] ) && (
+			'publish' !== $cur['status'] || $locked || '' !== $cur['rule']['type'] || 1 !== count( $rows ) || $dates[0] !== $cur['date']
+			|| $cur['date'] < $today || ( 'update' === $op && ( ! isset( $p['date'] ) || ! is_string( $p['date'] ) || $p['date'] <= $today || $p['date'] === $cur['date'] ) )
+		) ) {
+			return new WP_Error( 'abm_not_upcoming_one_off', __( 'This operation requires a published, unlocked one-off event and, for a move, a different future date.', 'arkon-bar-manager' ), array( 'status' => 409 ) );
+		}
 
 		$before = array(
 			'exists' => (bool) $post,
