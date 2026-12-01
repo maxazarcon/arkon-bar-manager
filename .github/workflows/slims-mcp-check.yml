@@ -8,6 +8,7 @@ on:
       - 'tests/**'
       - 'includes/helpers.php'
       - 'includes/class-abm-calendar.php'
+      - 'includes/class-abm-looper.php'
       - 'includes/class-abm-frontend.php'
       - 'templates/single-abm_event.php'
       - '.github/workflows/slims-mcp-check.yml'
@@ -19,6 +20,7 @@ on:
       - 'tests/**'
       - 'includes/helpers.php'
       - 'includes/class-abm-calendar.php'
+      - 'includes/class-abm-looper.php'
       - 'includes/class-abm-frontend.php'
       - 'templates/single-abm_event.php'
       - '.github/workflows/slims-mcp-check.yml'
@@ -47,6 +49,7 @@ jobs:
           php -l includes/class-abm-agent-ops.php
           php -l includes/helpers.php
           php -l includes/class-abm-calendar.php
+          php -l includes/class-abm-looper.php
           php -l includes/class-abm-frontend.php
           php -l templates/single-abm_event.php
           php tests/calendar-checked.php

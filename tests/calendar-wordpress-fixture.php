@@ -47,6 +47,11 @@ $o=result(req('POST',$fly,['fingerprint'=>$c['fingerprint'],'from_date'=>dateAt(
 ck($o['outcome']==='applied' && $o['event']['occurrences']['dates']===$c['occurrences']['dates'],'dates preserved');
 ck(str_contains(abm_occurrence_flyer_url($c['id'], dateAt(8)),'old.png'),'earlier flyer unchanged');
 ck(str_contains(abm_occurrence_flyer_url($c['id'], dateAt(15)),'new.png'),'future flyer changed');
+$row = (object) array( 'id' => 1, 'post_id' => $c['id'], 'occur_date' => dateAt(8), 'start_time' => '21:00', 'end_time' => '23:00' );
+ck(str_contains(ABM_Looper::build_item($row)['flyer_url'],'old.png'),'earlier site looper flyer unchanged');
+$row->occur_date = dateAt(15);
+$future_item = ABM_Looper::build_item($row);
+ck($future_item['flyer_id'] === $new && str_contains($future_item['flyer_url'],'new.png'),'future site looper exposes correct ID and URL');
 wp_set_current_user(1);
 $done=ABM_Agent_Ops::approve($u['change_id'],1);
 ck(!is_wp_error($done) && get_post_status($b['id'])==='draft','approval returns same post to draft');

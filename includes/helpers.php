@@ -473,17 +473,25 @@ function abm_flyer_changeovers( $post_id ) {
 	return $rules;
 }
 
-/** Resolve an occurrence's optional artwork while retaining the series flyer. */
-function abm_occurrence_flyer_url( $post_id, $date, $size = 'large' ) {
+/** Return the effective override ID, or 0 when the ordinary flyer applies. */
+function abm_occurrence_override_flyer_id( $post_id, $date, $size = 'large' ) {
 	if ( is_string( $date ) && '' !== abm_sanitize_date( $date ) ) {
 		foreach ( array_reverse( abm_flyer_changeovers( $post_id ), true ) as $start => $media ) {
 			if ( $start <= $date ) {
-				$url = wp_get_attachment_image_url( $media, $size );
-				if ( $url ) {
-					return $url;
+				if ( wp_get_attachment_image_url( $media, $size ) ) {
+					return $media;
 				}
 			}
 		}
+	}
+	return 0;
+}
+
+/** Resolve an occurrence's optional artwork while retaining the series flyer. */
+function abm_occurrence_flyer_url( $post_id, $date, $size = 'large' ) {
+	$override = abm_occurrence_override_flyer_id( $post_id, $date, $size );
+	if ( $override ) {
+		return (string) wp_get_attachment_image_url( $override, $size );
 	}
 	if ( 'large' === $size ) {
 		$stored = (string) get_post_meta( $post_id, 'abm_flyer_url', true );
