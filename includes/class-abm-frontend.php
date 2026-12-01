@@ -284,15 +284,13 @@ class ABM_Frontend {
 	public function sc_flyer_url( $atts ) {
 		$atts = shortcode_atts( array( 'id' => 0, 'size' => 'large' ), $atts, 'abm_flyer_url' );
 		$id   = $this->target_id( $atts );
-		$flyer_id = absint( get_post_meta( $id, 'abm_flyer_id', true ) );
-		return esc_url( abm_resolve_flyer_url( $id, $flyer_id, sanitize_key( $atts['size'] ) ) );
+		return esc_url( abm_occurrence_flyer_url( $id, self::occurrence_date( $id ), sanitize_key( $atts['size'] ) ) );
 	}
 
 	public function sc_flyer( $atts ) {
 		$atts = shortcode_atts( array( 'id' => 0, 'size' => 'large', 'class' => 'abm-flyer' ), $atts, 'abm_flyer' );
 		$id   = $this->target_id( $atts );
-		$flyer_id = absint( get_post_meta( $id, 'abm_flyer_id', true ) );
-		$url      = abm_resolve_flyer_url( $id, $flyer_id, sanitize_key( $atts['size'] ) );
+		$url = abm_occurrence_flyer_url( $id, self::occurrence_date( $id ), sanitize_key( $atts['size'] ) );
 		if ( ! $url ) {
 			return '';
 		}

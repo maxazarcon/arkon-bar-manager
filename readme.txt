@@ -4,7 +4,7 @@ Tags: events, event calendar, calendar, venue, ical
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 3.2.1
+Stable tag: 3.2.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -470,8 +470,15 @@ site that has imported events from another calendar.
 
 == Changelog ==
 
+= 3.2.3 =
+* Preview and schedule date-effective artwork in the WordPress event editor without changing the series or earlier flyers.
+
 Versioning is strict MAJOR.MINOR.PATCH. MAJOR = something that worked no longer
 does. MINOR = new surface area. PATCH = it was already supposed to work that way.
+
+= 3.2.2 =
+* Add guarded agent endpoints for moving an upcoming published one-off and requesting its return to draft. Both require a fresh event fingerprint; unpublishing still requires owner approval. Repeating and locked events are refused by these endpoints.
+* Support checked flyer changeovers for repeating events. A flyer can change on a future occurrence without altering the artwork shown on earlier dates.
 
 = 3.2.1 =
 * Keep Event Agent accounts read-only when the plugin is disabled; grant operational permissions only inside guarded API callbacks.

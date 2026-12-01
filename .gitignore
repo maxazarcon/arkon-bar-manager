@@ -14,3 +14,7 @@ CLAUDE.md
 CLAUDE.local.md
 .claude/
 .mcp.json
+
+# JavaScript build dependencies
+node_modules/
+.wrangler/

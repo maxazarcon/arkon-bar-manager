@@ -294,10 +294,7 @@ class ABM_Calendar {
 			$link = add_query_arg( 'occ', $row->occur_date, $permalink );
 		}
 
-		$flyer = get_post_meta( $post_id, 'abm_flyer_url', true );
-		if ( '' === $flyer ) {
-			$flyer = abm_resolve_flyer_url( $post_id, absint( get_post_meta( $post_id, 'abm_flyer_id', true ) ) );
-		}
+		$flyer = abm_occurrence_flyer_url( $post_id, $row->occur_date );
 
 		$date_d = abm_format_date( $row->occur_date );
 		$time_d = abm_format_time_range( $row->start_time, $row->end_time );

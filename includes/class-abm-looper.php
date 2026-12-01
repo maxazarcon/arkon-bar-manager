@@ -231,11 +231,10 @@ class ABM_Looper {
 			? add_query_arg( 'occ', $row->occur_date, $permalink )
 			: $permalink;
 
-		$flyer_id  = absint( get_post_meta( $post_id, 'abm_flyer_id', true ) );
-		$flyer_url = (string) get_post_meta( $post_id, 'abm_flyer_url', true );
-		if ( '' === $flyer_url ) {
-			$flyer_url = abm_resolve_flyer_url( $post_id, $flyer_id );
-		}
+		$override  = abm_occurrence_override_flyer_id( $post_id, $row->occur_date );
+		$flyer_id  = $override ?: absint( get_post_meta( $post_id, 'abm_flyer_id', true ) );
+		$flyer_url = $override ? (string) wp_get_attachment_image_url( $override, 'large' )
+			: abm_occurrence_flyer_url( $post_id, $row->occur_date );
 
 		$terms = get_the_terms( $post_id, ABM_TAXONOMY );
 		$cats  = ( $terms && ! is_wp_error( $terms ) ) ? wp_list_pluck( $terms, 'name' ) : array();
