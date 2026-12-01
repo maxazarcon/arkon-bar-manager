@@ -4,7 +4,7 @@ Tags: events, event calendar, calendar, venue, ical
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 3.2.2
+Stable tag: 3.2.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -469,6 +469,9 @@ Stops a plugin update from rebuilding every event's dates. Recommended for any
 site that has imported events from another calendar.
 
 == Changelog ==
+
+= 3.2.3 =
+* Preview and schedule date-effective artwork in the WordPress event editor without changing the series or earlier flyers.
 
 Versioning is strict MAJOR.MINOR.PATCH. MAJOR = something that worked no longer
 does. MINOR = new surface area. PATCH = it was already supposed to work that way.

@@ -4,7 +4,7 @@
  * Plugin URI:        https://github.com/maxazarcon/arkon-bar-manager
  * Update URI:        https://github.com/maxazarcon/arkon-bar-manager
  * Description:       Bar event management. Create events with date, time (incl. "Close"), category and flyer, then surface them on the frontend via Themeco Pro/Cornerstone Looper + Dynamic Content, with per-event iCal and Google Calendar export.
- * Version:           3.2.2
+ * Version:           3.2.3
  * Requires at least: 6.4
  * Requires PHP:      8.0
  * Author:            Max Azarcon
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'ABM_VERSION', '3.2.2' );
+define( 'ABM_VERSION', '3.2.3' );
 define( 'ABM_FILE', __FILE__ );
 define( 'ABM_DIR', plugin_dir_path( __FILE__ ) );
 define( 'ABM_URL', plugin_dir_url( __FILE__ ) );
@@ -61,6 +61,7 @@ require_once ABM_DIR . 'includes/class-abm-agent-store.php';
 require_once ABM_DIR . 'includes/class-abm-agent-ops.php';
 require_once ABM_DIR . 'includes/class-abm-agent-api.php';
 require_once ABM_DIR . 'includes/class-abm-agent-admin.php';
+require_once ABM_DIR . 'includes/class-abm-flyer-admin.php';
 
 /**
  * Boot the plugin once all plugins are loaded.
@@ -81,6 +82,7 @@ function abm_init_plugin() {
 	ABM_Updater::instance();
 	ABM_Agent_API::instance();
 	ABM_Agent_Admin::instance();
+	ABM_Flyer_Admin::init();
 }
 add_action( 'plugins_loaded', 'abm_init_plugin' );
 
