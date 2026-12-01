@@ -475,6 +475,7 @@ does. MINOR = new surface area. PATCH = it was already supposed to work that way
 
 = 3.2.2 =
 * Add guarded agent endpoints for moving an upcoming published one-off and requesting its return to draft. Both require a fresh event fingerprint; unpublishing still requires owner approval. Repeating and locked events are refused by these endpoints.
+* Support checked flyer changeovers for repeating events. A flyer can change on a future occurrence without altering the artwork shown on earlier dates.
 
 = 3.2.1 =
 * Keep Event Agent accounts read-only when the plugin is disabled; grant operational permissions only inside guarded API callbacks.

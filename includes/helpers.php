@@ -459,3 +459,37 @@ function abm_resolve_flyer_url( $post_id, $flyer_id, $size = 'large' ) {
 	}
 	return '';
 }
+
+/** Artwork changeovers sorted by the first occurrence they apply to. */
+function abm_flyer_changeovers( $post_id ) {
+	$raw = get_post_meta( $post_id, 'abm_flyer_changeovers', true );
+	$rules = array();
+	foreach ( is_array( $raw ) ? $raw : array() as $date => $media ) {
+		if ( is_string( $date ) && '' !== abm_sanitize_date( $date ) && (int) $media > 0 ) {
+			$rules[ $date ] = (int) $media;
+		}
+	}
+	ksort( $rules, SORT_STRING );
+	return $rules;
+}
+
+/** Resolve an occurrence's optional artwork while retaining the series flyer. */
+function abm_occurrence_flyer_url( $post_id, $date, $size = 'large' ) {
+	if ( is_string( $date ) && '' !== abm_sanitize_date( $date ) ) {
+		foreach ( array_reverse( abm_flyer_changeovers( $post_id ), true ) as $start => $media ) {
+			if ( $start <= $date ) {
+				$url = wp_get_attachment_image_url( $media, $size );
+				if ( $url ) {
+					return $url;
+				}
+			}
+		}
+	}
+	if ( 'large' === $size ) {
+		$stored = (string) get_post_meta( $post_id, 'abm_flyer_url', true );
+		if ( '' !== $stored ) {
+			return $stored;
+		}
+	}
+	return abm_resolve_flyer_url( $post_id, absint( get_post_meta( $post_id, 'abm_flyer_id', true ) ), $size );
+}

@@ -9,7 +9,7 @@ const env = { MCP_API_KEY: 'x'.repeat(32), WP_API_MODE: 'agent-v1', WP_AGENT_USE
 const fingerprint = 'a'.repeat(64);
 const id = 24;
 const todayMove = { id, fingerprint, date: '2027-01-28', start_time: '20:00', end_time: '23:00', dry_run: true };
-const expectedTools = ['reschedule_event', 'unpublish_event'];
+const expectedTools = ['reschedule_event', 'unpublish_event', 'set_series_flyer_from'];
 
 async function rpc(method, params, e = env) {
   return (await bridge.fetch(new Request('https://mock.invalid/mcp', {
@@ -26,14 +26,15 @@ test('tool discovery declares scoped write actions and required fields', async (
     const tool = tools.find(t => t.name === name);
     assert(tool);
     assert.equal(tool.inputSchema.additionalProperties, false);
-    assert.deepEqual(tool.inputSchema.required, name === 'reschedule_event' ? ['id', 'fingerprint', 'date'] : ['id', 'fingerprint']);
+    assert.deepEqual(tool.inputSchema.required, name === 'reschedule_event' ? ['id', 'fingerprint', 'date'] : name === 'set_series_flyer_from' ? ['id', 'fingerprint', 'from_date', 'media_id'] : ['id', 'fingerprint']);
   }
-  assert.equal(tools.length, 13);
+  assert.equal(tools.length, 14);
 });
 
 test('typed requests preserve WordPress verdicts, including approval and refusal', async t => {
   const sequence = [
     ['reschedule_event', todayMove, 'reschedule-checked', 200, {outcome:'applied', details:{dry_run:true}}],
+    ['set_series_flyer_from', {id,fingerprint,from_date:'2027-01-01',media_id:2292,dry_run:true}, 'flyer-changeover-checked', 200, {outcome:'applied', details:{dry_run:true}}],
     ['unpublish_event', {id,fingerprint}, 'unpublish-checked', 202, {outcome:'approval_required', change_id:17}],
     ['reschedule_event', todayMove, 'reschedule-checked', 409, {outcome:'refused',duplicate_of:30}]
   ];
@@ -63,6 +64,7 @@ test('invalid, legacy, and broadened requests never reach WordPress', async t =>
   ]) assert.equal((await call('reschedule_event',args)).isError,true);
   assert.equal((await call('unpublish_event',{id,fingerprint,status:'trash'})).isError,true);
   assert.equal((await call('unpublish_event',{id,fingerprint},{...env,WP_API_MODE:'legacy'})).isError,true);
+  assert.equal((await call('set_series_flyer_from',{id,fingerprint,from_date:'2027-01-01',media_id:-1})).isError,true);
   assert.equal(mock.mock.callCount(),0);
 });
 

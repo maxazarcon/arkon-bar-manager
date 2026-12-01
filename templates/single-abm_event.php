@@ -32,8 +32,7 @@ while ( have_posts() ) :
 	$abm_start = (string) get_post_meta( $abm_id, 'abm_event_time_start', true );
 	$abm_end   = (string) get_post_meta( $abm_id, 'abm_event_time_end', true );
 
-	$abm_flyer_id  = absint( get_post_meta( $abm_id, 'abm_flyer_id', true ) );
-	$abm_flyer_url = abm_resolve_flyer_url( $abm_id, $abm_flyer_id, 'large' );
+	$abm_flyer_url = abm_occurrence_flyer_url( $abm_id, $abm_date );
 
 	$abm_cost = (string) get_post_meta( $abm_id, 'abm_cost_display', true );
 

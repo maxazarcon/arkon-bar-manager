@@ -32,6 +32,7 @@ var TOOL_SPEC = [
   { name: "update_existing_event", description: "Edit details, times or an existing flyer on a saved event, including published events. Requires its current fingerprint from get_event. Preserves dates, recurrence and status. Time edits affect the series; classifier may hold for owner review. Never bypasses approval. Agent mode only.", inputSchema: writable({ id: n("Existing event ID"), fingerprint: s("Exact fingerprint from get_event"), ...existingFields, dry_run: { type: "boolean", description: "Classify only; write nothing" } }) },
   { name: "reschedule_event", description: "Move an upcoming published one-off on Slim's calendar while preserving its post ID and artwork. Optional times; requires current fingerprint. Preview with dry_run. Agent mode only; keeps WordPress duplicate and approval checks.", inputSchema: writable({ ...calendarFields, date: s("New local date YYYY-MM-DD"), start_time: fields.start_time, end_time: fields.end_time }) },
   { name: "unpublish_event", description: "Request that a published upcoming one-off be returned to draft without deleting it. The WordPress approval screen decides whether to apply; a pending request is not unpublished. Preview with dry_run. Agent mode only.", inputSchema: writable(calendarFields), annotations: { destructiveHint: true } },
+  { name: "set_series_flyer_from", description: "Set a flyer on a published recurring series starting at an exact future occurrence, without changing the earlier artwork, dates or titles. Agent mode only. Use dry_run first. Pass media_id 0 to clear a changeover.", inputSchema: writable({ ...calendarFields, from_date: s("First affected local occurrence date YYYY-MM-DD"), media_id: n("Existing image attachment ID, or 0 to clear") }) },
   { name: "list_categories", description: "Find available event category IDs.", inputSchema: writable({}), annotations: { readOnlyHint: true } },
   { name: "create_event_draft", description: "Create a genuine unpublished WordPress event with proper date, time, metadata, optional recurrence rule and flyer. One recurring event generates its dates; never publishes.", inputSchema: writable(fields) },
   { name: "update_event_draft", description: "Update an existing draft, including its recurrence rule. Omitted recurrence preserves existing dates. Does not publish or edit live events.", inputSchema: writable({ id: { ...n("Draft post ID"), required: true }, ...Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, { ...v, ...(Array.isArray(v.required)?{}:{required:false}) }])) }) },
@@ -43,7 +44,7 @@ for (const t of TOOL_SPEC) {
   for (const k of Object.keys(t.inputSchema.properties)) {
     if(typeof t.inputSchema.properties[k].required==='boolean')delete t.inputSchema.properties[k].required;
   }
-  t.inputSchema.required = t.name === "create_event_draft" ? ["title", "date", "start_time", "end_time"] : t.name === "reschedule_event" ? ["id", "fingerprint", "date"] : ["update_existing_event", "unpublish_event"].includes(t.name) ? ["id", "fingerprint"] : t.name === "get_media" || t.name === "update_event_draft" || t.name === "get_event" || t.name === "preview_event" ? ["id"] : t.name === "upload_flyer" ? ["filename", "mime_type", "base64_data"] : t.name === "publish_event" ? ["id", "confirmation"] : [];
+  t.inputSchema.required = t.name === "create_event_draft" ? ["title", "date", "start_time", "end_time"] : t.name === "set_series_flyer_from" ? ["id", "fingerprint", "from_date", "media_id"] : t.name === "reschedule_event" ? ["id", "fingerprint", "date"] : ["update_existing_event", "unpublish_event"].includes(t.name) ? ["id", "fingerprint"] : t.name === "get_media" || t.name === "update_event_draft" || t.name === "get_event" || t.name === "preview_event" ? ["id"] : t.name === "upload_flyer" ? ["filename", "mime_type", "base64_data"] : t.name === "publish_event" ? ["id", "confirmation"] : [];
   t.inputSchema.additionalProperties = false;
 }
 var reply = (obj, status = 200, extra = {}) => new Response(JSON.stringify(obj), { status, headers: { ...JSON_HEADERS, ...extra } });
@@ -154,7 +155,7 @@ function normalizeEvent(a, creating) {
 }
 function slim(e) {
   if (!e || typeof e !== "object") return e;
-  return { id: e.id, title: e.title?.raw ?? e.title?.rendered ?? "", status: e.status, link: e.link, slug: e.slug, description: e.content?.raw ?? e.content?.rendered ?? "", excerpt: e.excerpt?.raw ?? e.excerpt?.rendered ?? "", featured_media: e.featured_media, abm_category: e.abm_category, meta: e.meta, abm_occurrences: e.abm_occurrences, rule: e.rule, skipped: e.skipped, fingerprint: e.fingerprint };
+  return { id: e.id, title: e.title?.raw ?? e.title?.rendered ?? "", status: e.status, link: e.link, slug: e.slug, description: e.content?.raw ?? e.content?.rendered ?? "", excerpt: e.excerpt?.raw ?? e.excerpt?.rendered ?? "", featured_media: e.featured_media, abm_category: e.abm_category, meta: e.meta, abm_occurrences: e.abm_occurrences, rule: e.rule, flyer_changeovers: e.flyer_changeovers, skipped: e.skipped, fingerprint: e.fingerprint };
 }
 async function checkDuplicate(env2, a, exclude = 0) {
   const title = a.title.trim().toLowerCase();
@@ -230,10 +231,12 @@ async function tool(name, a, env2) {
       return wpRaw(env2, "/wp-json/abm/v1/events/" + a.id + "/update-checked", { method: "POST", body, classified: true });
     }
     case "reschedule_event":
-    case "unpublish_event": {
+    case "unpublish_event":
+    case "set_series_flyer_from": {
       if (env2.WP_API_MODE !== "agent-v1") fail("Calendar changes require agent mode; legacy fallback is disabled");
       const move = name === "reschedule_event";
-      const keys = move ? ["date", "start_time", "end_time"] : [];
+      const flyer = name === "set_series_flyer_from";
+      const keys = move ? ["date", "start_time", "end_time"] : flyer ? ["from_date", "media_id"] : [];
       assertFields(a, ["id", "fingerprint", "dry_run", ...keys]);
       if (!integer(a.id)) fail("Positive integer event ID required");
       if (typeof a.fingerprint !== "string" || !/^[a-f0-9]{64}$/.test(a.fingerprint)) fail("Current event fingerprint required");
@@ -243,9 +246,10 @@ async function tool(name, a, env2) {
         if (a.start_time !== undefined && !(typeof a.start_time === "string" && TIME_RE.test(a.start_time))) fail("Invalid start time");
         if (a.end_time !== undefined && !validTime(a.end_time)) fail("Invalid end time");
       }
+      if (flyer && (!validDate(a.from_date) || !Number.isSafeInteger(a.media_id) || a.media_id < 0)) fail("Valid first occurrence date and media ID required");
       const body = { fingerprint: a.fingerprint };
       for (const key of ["dry_run", ...keys]) if (a[key] !== undefined) body[key] = a[key];
-      const route = move ? "reschedule-checked" : "unpublish-checked";
+      const route = move ? "reschedule-checked" : flyer ? "flyer-changeover-checked" : "unpublish-checked";
       return wpRaw(env2, "/wp-json/abm/v1/events/" + a.id + "/" + route, { method: "POST", body, classified: true });
     }
     case "list_categories": {

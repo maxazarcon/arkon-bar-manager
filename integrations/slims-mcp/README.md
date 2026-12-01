@@ -75,6 +75,7 @@ to this repository or replace the auth Worker when deploying resource-only edits
   Supply the fingerprint from `get_event`, the new local date, and optional times.
 - `unpublish_event` requests a return to draft without deleting the original
   record. A pending owner approval is not a completed change.
+- `set_series_flyer_from` changes the flyer starting on an exact upcoming date on a rule-driven series. Earlier dates retain their artwork; a later changeover takes precedence. Pass media ID 0 to clear a changeover.
 - Use `dry_run: true` first. Read back both the event and the resulting calendar
   dates after execution. Do not use a generic WordPress write or create a second
   post as fallback. Only mark a source tracker line complete after verification.

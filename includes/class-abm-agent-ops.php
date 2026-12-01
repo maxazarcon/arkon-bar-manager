@@ -26,7 +26,7 @@ class ABM_Agent_Ops {
 
 	const RECUR_TYPES = array( 'daily', 'weekly', 'monthly_date', 'monthly_day' );
 
-	const OPS = array( 'create', 'update', 'set_status', 'trash', 'restore', 'skip', 'unskip', 'category_create', 'category_rename', 'category_delete' );
+	const OPS = array( 'create', 'update', 'set_status', 'trash', 'restore', 'skip', 'unskip', 'flyer_changeover', 'category_create', 'category_rename', 'category_delete' );
 
 	/* --------------------------------------------------------------------- */
 	/* Reading                                                               */
@@ -86,6 +86,7 @@ class ABM_Agent_Ops {
 				'id'  => $thumb,
 				'url' => $thumb ? (string) wp_get_attachment_url( $thumb ) : '',
 			),
+			'flyer_changeovers'  => abm_flyer_changeovers( $id ),
 			'rule'               => $rule,
 			'skipped'            => $skipped,
 			'occurrences'        => array(
@@ -638,6 +639,39 @@ class ABM_Agent_Ops {
 				}
 				$apply     = static function () use ( $id, $in, $status, $publish_at, $creating, $locked, $takes_rule, $row_write ) {
 					return self::apply_fields( $id, $in, $status, $publish_at, $creating, $locked && ! $takes_rule, $row_write );
+				};
+				break;
+
+			case 'flyer_changeover':
+				$from = $p['from_date'] ?? '';
+				$media = $p['media_id'] ?? null;
+				if ( ! is_string( $from ) || '' === abm_sanitize_date( $from ) || $from <= $today
+					|| 'publish' !== $cur['status'] || $locked || '' === $cur['rule']['type']
+					|| ! in_array( $from, $dates, true ) ) {
+					return self::invalid( 'from_date', __( 'Choose a real future occurrence of a published, unlocked repeating event.', 'arkon-bar-manager' ) );
+				}
+				$attachment = is_int( $media ) && $media > 0 ? get_post( $media ) : null;
+				if ( 0 !== $media && ( ! $attachment || 'attachment' !== $attachment->post_type
+					|| 'trash' === $attachment->post_status || ! wp_attachment_is_image( $media ) ) ) {
+					return self::invalid( 'media_id', __( 'Choose an existing image attachment, or 0 to clear that date’s artwork changeover.', 'arkon-bar-manager' ) );
+				}
+				$changeovers = abm_flyer_changeovers( $id );
+				if ( ! isset( $changeovers[ $from ] ) && count( $changeovers ) >= 24 && $media ) {
+					return self::invalid( 'from_date', __( 'This event already has 24 artwork changeovers.', 'arkon-bar-manager' ) );
+				}
+				if ( $media ) {
+					$changeovers[ $from ] = $media;
+				} else {
+					unset( $changeovers[ $from ] );
+				}
+				ksort( $changeovers, SORT_STRING );
+				$text = sprintf( __( 'Change flyer artwork for "%1$s" starting %2$s', 'arkon-bar-manager' ), $label, $from );
+				$apply = static function () use ( $id, $changeovers, $from, $media ) {
+					update_post_meta( $id, 'abm_flyer_changeovers', $changeovers );
+					if ( abm_flyer_changeovers( $id ) !== $changeovers ) {
+						return new WP_Error( 'abm_flyer_changeover_failed', __( 'The changeover could not be verified.', 'arkon-bar-manager' ), array( 'status' => 500 ) );
+					}
+					return array( 'post_id' => $id, 'details' => array( 'from_date' => $from, 'media_id' => $media ) );
 				};
 				break;
 

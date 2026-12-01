@@ -229,6 +229,7 @@ class ABM_Agent_API {
 			array( "/events/{$id}/update-checked", 'POST', 'update_checked', $write ),
 			array( "/events/{$id}/reschedule-checked", 'POST', 'reschedule_checked', $write ),
 			array( "/events/{$id}/unpublish-checked", 'POST', 'unpublish_checked', $write ),
+			array( "/events/{$id}/flyer-changeover-checked", 'POST', 'flyer_changeover_checked', $write ),
 			array( "/events/{$id}/status", 'POST', 'set_status', $write ),
 			array( "/events/{$id}/publish-reviewed", 'POST', 'publish_reviewed', $write ),
 			array( "/events/{$id}/trash", 'POST', 'trash_event', $write ),
@@ -530,6 +531,11 @@ class ABM_Agent_API {
 		return $this->checked_calendar_change( $request, 'set_status', array(), array() );
 	}
 
+	/** Change the artwork for real future occurrences without editing recurrence. */
+	public function flyer_changeover_checked( $request ) {
+		return $this->checked_calendar_change( $request, 'flyer_changeover', array( 'from_date', 'media_id' ), array( 'from_date', 'media_id' ) );
+	}
+
 	private function checked_calendar_change( $request, $op, array $allowed, array $required ) {
 		$fingerprint = $request->get_param( 'fingerprint' );
 		if ( ! is_string( $fingerprint ) || ! preg_match( '/^[a-f0-9]{64}$/D', $fingerprint ) ) {
@@ -546,7 +552,7 @@ class ABM_Agent_API {
 		}
 		return $this->respond( $op, $params, $request, 200, array(
 			'event_fingerprint' => $fingerprint,
-			'published_one_off' => true,
+			'published_one_off' => 'flyer_changeover' !== $op,
 		) );
 	}
 

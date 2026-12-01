@@ -1,7 +1,7 @@
 var ROOT = "/wp-json/abm/v1";
 function legacyEvent(e) {
   if (!e || !Number.isSafeInteger(e.id)) throw new Error("Invalid agent event response");
-  return { id: e.id, status: e.status, title: { raw: e.title }, content: { raw: e.description }, excerpt: { raw: e.excerpt }, link: e.link, featured_media: e.flyer?.id, abm_category: e.categories, abm_occurrences: e.occurrences, rule: e.rule, skipped: e.skipped, fingerprint: e.fingerprint, meta: { abm_event_date: e.date, abm_event_time_start: e.start_time, abm_event_time_end: e.end_time, abm_event_cost: e.cover?.mode === "none" ? "none" : e.cover?.value ?? "", abm_flyer_url: e.flyer?.url } };
+  return { id: e.id, status: e.status, title: { raw: e.title }, content: { raw: e.description }, excerpt: { raw: e.excerpt }, link: e.link, featured_media: e.flyer?.id, abm_category: e.categories, abm_occurrences: e.occurrences, rule: e.rule, flyer_changeovers: e.flyer_changeovers, skipped: e.skipped, fingerprint: e.fingerprint, meta: { abm_event_date: e.date, abm_event_time_start: e.start_time, abm_event_time_end: e.end_time, abm_event_cost: e.cover?.mode === "none" ? "none" : e.cover?.value ?? "", abm_flyer_url: e.flyer?.url } };
 }
 function draftBody(body) {
   if (body.status !== void 0 && body.status !== "draft") throw new Error("Agent adapter only writes drafts");

@@ -46,6 +46,13 @@ check( array(
 	array( 'id' => 24, 'status' => 'draft' ),
 	array( 'event_fingerprint' => $fingerprint, 'published_one_off' => true, 'dry_run' => false ),
 ) === ABM_Agent_Ops::$last, 'unpublish can only return to draft through guarded operations' );
+$out = $api->flyer_changeover_checked( new Request( $identity + array( 'from_date' => '2027-01-01', 'media_id' => 2292, 'dry_run' => true ) ) );
+check( 200 === $out->status, 'flyer changeover dry run status' );
+check( array(
+	'flyer_changeover',
+	array( 'from_date' => '2027-01-01', 'media_id' => 2292, 'id' => 24 ),
+	array( 'event_fingerprint' => $fingerprint, 'published_one_off' => false, 'dry_run' => true ),
+) === ABM_Agent_Ops::$last, 'only effective date and attachment are written' );
 ABM_Agent_Ops::$last = null;
 check( 'abm_invalid_fingerprint' === $api->unpublish_checked( new Request( array( 'id' => 24 ) ) )->code, 'fingerprint is mandatory' );
 check( 'abm_invalid_field' === $api->unpublish_checked( new Request( $identity + array( 'status' => 'trash' ) ) )->code, 'arbitrary status rejected' );

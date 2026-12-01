@@ -6,6 +6,10 @@ on:
       - 'includes/class-abm-agent-*.php'
       - 'includes/class-abm-change-classifier.php'
       - 'tests/**'
+      - 'includes/helpers.php'
+      - 'includes/class-abm-calendar.php'
+      - 'includes/class-abm-frontend.php'
+      - 'templates/single-abm_event.php'
       - '.github/workflows/slims-mcp-check.yml'
   pull_request:
     paths:
@@ -13,6 +17,10 @@ on:
       - 'includes/class-abm-agent-*.php'
       - 'includes/class-abm-change-classifier.php'
       - 'tests/**'
+      - 'includes/helpers.php'
+      - 'includes/class-abm-calendar.php'
+      - 'includes/class-abm-frontend.php'
+      - 'templates/single-abm_event.php'
       - '.github/workflows/slims-mcp-check.yml'
   workflow_dispatch:
 jobs:
@@ -37,4 +45,8 @@ jobs:
         run: |
           php -l includes/class-abm-agent-api.php
           php -l includes/class-abm-agent-ops.php
+          php -l includes/helpers.php
+          php -l includes/class-abm-calendar.php
+          php -l includes/class-abm-frontend.php
+          php -l templates/single-abm_event.php
           php tests/calendar-checked.php
