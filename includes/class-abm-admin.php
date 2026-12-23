@@ -136,6 +136,8 @@ class ABM_Admin {
 		$out['calendar_show_categories'] = empty( $input['calendar_show_categories'] ) ? 0 : 1;
 		$out['single_template']          = empty( $input['single_template'] ) ? 0 : 1;
 
+		$out['agent_unpublish_one_off'] = in_array( $input['agent_unpublish_one_off'] ?? 0, array( 1, '1' ), true ) ? 1 : 0;
+
 		return $out;
 	}
 
@@ -239,6 +241,20 @@ class ABM_Admin {
 								<?php esc_html_e( 'Most themes have no layout for this post type and fall back to a generic one, which on some themes renders the page shell and nothing else -- no title, no date, no flyer. That matters because old /event-archive/ links redirect to these pages. With this on, the plugin supplies a plain layout showing the flyer, date, time, category, cover, description, export buttons and the event’s other upcoming dates.', 'arkon-bar-manager' ); ?><br />
 								<?php esc_html_e( 'A theme template named single-abm_event.php always wins over this, and a Cornerstone Single Layout assigned to Event takes over on its own. Turn this off if you build your own and it does not.', 'arkon-bar-manager' ); ?>
 							</p>
+						</td>
+					</tr>
+				</table>
+
+				<h2><?php esc_html_e( 'Event Agent', 'arkon-bar-manager' ); ?></h2>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><?php esc_html_e( 'One-off cancellations', 'arkon-bar-manager' ); ?></th>
+						<td>
+							<label>
+								<input type="checkbox" name="<?php echo esc_attr( ABM_SETTINGS ); ?>[agent_unpublish_one_off]" value="1" <?php checked( abm_get_setting( 'agent_unpublish_one_off', 0 ), 1 ); ?> />
+								<?php esc_html_e( 'Allow the event agent to return an upcoming one-off to draft without separate approval.', 'arkon-bar-manager' ); ?>
+							</label>
+							<p class="description"><?php esc_html_e( 'Only the checked action can do this. It verifies the current event and records the change. Recurring and locked events are excluded. Leave unchecked to review cancellations in Agent Changes.', 'arkon-bar-manager' ); ?></p>
 						</td>
 					</tr>
 				</table>

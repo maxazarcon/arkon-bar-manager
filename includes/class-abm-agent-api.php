@@ -526,8 +526,17 @@ class ABM_Agent_API {
 		return $this->checked_calendar_change( $request, 'update', array( 'date', 'start_time', 'end_time' ), array( 'date' ) );
 	}
 
-	/** Take a reviewed, published one-off back to draft; retain owner review. */
+	/** Only the route selects the event. Site settings control whether this needs review. */
 	public function unpublish_checked( $request ) {
+		$route = $request->get_url_params();
+		if ( empty( $route['id'] ) || (string) $route['id'] !== (string) (int) $route['id']
+			|| ! is_scalar( $request['id'] ) || (string) $request['id'] !== (string) $route['id'] ) {
+			return new WP_Error( 'abm_invalid_id', __( 'Use the event ID in the route.', 'arkon-bar-manager' ), array( 'status' => 400 ) );
+		}
+		$dry = $request->get_param( 'dry_run' );
+		if ( $request->has_param( 'dry_run' ) && ! rest_is_boolean( $dry ) ) {
+			return new WP_Error( 'abm_invalid_dry_run', __( 'Use a boolean for dry_run.', 'arkon-bar-manager' ), array( 'status' => 400 ) );
+		}
 		return $this->checked_calendar_change( $request, 'set_status', array(), array() );
 	}
 

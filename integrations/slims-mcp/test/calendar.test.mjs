@@ -56,6 +56,41 @@ test('typed requests preserve WordPress verdicts, including approval and refusal
   }
 });
 
+test('unpublish previews and live changes verify the same record and exactly one removed date', async t => {
+  const date = '2027-01-28';
+  for (const dry_run of [true, false]) {
+    const event = {id, date, status: dry_run ? 'publish' : 'draft'};
+    const data = {outcome:'applied', details: dry_run ? {dry_run:true} : {checked_unpublish:true}, event, removed:[date], added:[]};
+    const mock = t.mock.method(globalThis, 'fetch', async (url, init) => {
+      assert.equal(String(url), 'https://slimsdivebar.com/wp-json/abm/v1/events/'+id+'/unpublish-checked');
+      assert.deepEqual(JSON.parse(init.body), {fingerprint,dry_run});
+      return Response.json(data);
+    });
+    const out = await call('unpublish_event',{id,fingerprint,dry_run});
+    assert.equal(out.isError,false,out.content[0].text);
+    assert.deepEqual(JSON.parse(out.content[0].text),data);
+    assert.equal(mock.mock.callCount(),1);
+    mock.mock.restore();
+  }
+});
+
+test('unverified cancellations are errors and never retried', async t => {
+  const date = '2027-01-28';
+  const event = {id, date, status:'draft'};
+  for (const patch of [
+    {event:null}, {event:{...event,status:'publish'}}, {event:{...event,id:25}},
+    {details:{dry_run:true}}, {removed:[date,date]}, {removed:['2027-01-29']}, {added:[date]}
+  ]) {
+    const mock = t.mock.method(globalThis, 'fetch', async () =>
+      Response.json({outcome:'applied', event, removed:[date], added:[], ...patch}));
+    const out = await call('unpublish_event',{id,fingerprint});
+    assert.equal(out.isError,true);
+    assert.match(out.content[0].text,/Could not verify/);
+    assert.equal(mock.mock.callCount(),1);
+    mock.mock.restore();
+  }
+});
+
 test('invalid, legacy, and broadened requests never reach WordPress', async t => {
   const mock = t.mock.method(globalThis,'fetch', async () => { throw new Error('unexpected network'); });
   for (const args of [
@@ -63,7 +98,10 @@ test('invalid, legacy, and broadened requests never reach WordPress', async t =>
     {...todayMove,start_time:'close'},{...todayMove,dry_run:'false'},{...todayMove,status:'trash'},
     {...todayMove,recurrence:{type:'weekly'}}
   ]) assert.equal((await call('reschedule_event',args)).isError,true);
-  assert.equal((await call('unpublish_event',{id,fingerprint,status:'trash'})).isError,true);
+  for (const args of [{id}, {id,fingerprint,status:'trash'}, {id,fingerprint,dry_run:'false'},
+    {id,fingerprint,approved:true}, {id:[id],fingerprint}, {id,fingerprint:'bad'}]) {
+    assert.equal((await call('unpublish_event',args)).isError,true);
+  }
   assert.equal((await call('unpublish_event',{id,fingerprint},{...env,WP_API_MODE:'legacy'})).isError,true);
   assert.equal((await call('set_series_flyer_from',{id,fingerprint,from_date:'2027-01-01',media_id:-1})).isError,true);
   assert.equal(mock.mock.callCount(),0);

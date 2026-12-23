@@ -4,7 +4,7 @@ Tags: events, event calendar, calendar, venue, ical
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 3.2.3
+Stable tag: 3.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -341,7 +341,13 @@ asks for gets one of three answers:
   show is already on that night, or the event holds its dates as imported and
   the date field cannot move them.
 
-Approval is required for trashing or unpublishing a live event, removing more
+Under Events > Settings > Event Agent, an administrator can allow the checked
+unpublish action to move one upcoming, unlocked, published one-off to draft
+immediately. It verifies the event fingerprint, preserves the post and flyer,
+and logs the removed date. This setting is off by default. Switch it off to
+restore review for new requests. Existing pending requests stay pending.
+
+Approval is otherwise required for trashing or unpublishing a live event, removing more
 than one upcoming date from a live series, or more than two single-night
 removals from one series in thirty days. A single removal within that limit
 can be applied immediately. Near-duplicate checks cover publishing and title
@@ -372,6 +378,9 @@ Changing:
   (`draft` by default, `publish`, or `future` with `publish_at`)
 * `POST /abm/v1/events/<id>` -- change any of those fields except `status`
 * `POST /abm/v1/events/<id>/status` -- `draft`, `publish`, or `future`
+* `POST /abm/v1/events/<id>/unpublish-checked` -- send the current event
+  `fingerprint` and optional boolean `dry_run`. Only one upcoming, published
+  one-off is eligible. Check the outcome and read back the saved draft.
 * `POST /abm/v1/events/<id>/trash` and `/restore`
 * `POST /abm/v1/events/<id>/skip` and `/unskip`, with `date`
 * `POST /abm/v1/media` -- upload a JPEG, PNG or WebP flyer, up to 5 MB
@@ -444,6 +453,10 @@ unpacks to the correct folder name, so WordPress updates the plugin in place.
 
 == Upgrade Notice ==
 
+= 3.3.0 =
+Administrators can delegate one-off cancellations under Events > Settings.
+Existing approval behavior stays in place until enabled.
+
 = 3.1.0 =
 Adds an API for automated assistants and an approval screen for the changes
 they are not allowed to make alone. Nothing changes for existing events or for
@@ -469,6 +482,10 @@ Stops a plugin update from rebuilding every event's dates. Recommended for any
 site that has imported events from another calendar.
 
 == Changelog ==
+
+= 3.3.0 =
+* Allow sites to opt in to automatic one-off cancellations through the checked event agent action. The same post, dates, flyer and metadata remain available as a draft.
+* Verify the affected record, log the removed date, and reject stale, recurring, locked and past events. General status changes and trash still require review for live events.
 
 = 3.2.3 =
 * Preview and schedule date-effective artwork in the WordPress event editor without changing the series or earlier flyers.

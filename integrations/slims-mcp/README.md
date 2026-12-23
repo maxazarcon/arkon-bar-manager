@@ -1,8 +1,10 @@
 # Slim's Event Manager — ChatGPT/MCP Integration
 
-This integration wraps the existing [Arkon Event Manager](../../) WordPress REST API without changing the calendar's data model or publishing drafts. **The source and Cloudflare OAuth KV are provisioned; the two Workers and ChatGPT plugin are not deployed or connected yet.** The preview tool returns a real WordPress draft preview URL, **not a screenshot**.
+This integration manages the existing [Arkon Event Manager](../../) calendar through its guarded WordPress API. The resource Worker uses the dedicated Event Agent in `agent-v1` mode. It supports private draft previews, publication and checked one-off cancellations within a delegated batch.
 
-## Existing WordPress contract
+## WordPress data model
+
+The adapter translates these event fields to the restricted `/wp-json/abm/v1` routes. In agent mode, checked operations never fall back to generic WordPress writes.
 
 - Events: `/wp-json/wp/v2/abm_event`, custom post type `abm_event`.
 - Categories: `/wp-json/wp/v2/abm_category`.
@@ -13,11 +15,11 @@ This integration wraps the existing [Arkon Event Manager](../../) WordPress REST
 
 ## Components
 
-- `src/index.mjs`: limited WordPress REST proxy and nine MCP tools. Has an internal bearer check; do not expose this file directly as the deployed Worker entrypoint.
+- `src/index.mjs`: limited WordPress REST proxy and fourteen MCP tools. Has an internal bearer check; do not expose this file directly as the deployed Worker entrypoint.
 - `src/oauth.mjs`: **public-facing** MCP resource server. Validates OAuth access tokens over a Cloudflare Worker Service Binding, requests `mcp:read` and `mcp:write`, and then invokes the internal proxy.
 - `auth-server/src/index.mjs`: OAuth authorization server, restricted to a single owner passphrase. Handles client registration, token issuance, and grants using `OAUTH_KV`.
 - `auth-server/wrangler.jsonc` + `wrangler.jsonc`: distinct Cloudflare Workers.
-- `plugin/`: draft private ChatGPT plugin manifest and MCP connection. Install only after OAuth is deployed and verified.
+- `plugin/`: private ChatGPT plugin manifest and MCP connection. Install only after OAuth is deployed and verified.
 - `skills/slims-event-management/SKILL.md`: skill guidance to bundle with the plugin.
 
 ## Deploy (requires an authorized operator)
@@ -37,8 +39,8 @@ The site owner must create a **dedicated WordPress Application Password**. Do th
 7. Set its secrets **interactively**, using the corresponding `-c wrangler.jsonc` on each command:
    ```sh
    npx wrangler secret put MCP_API_KEY -c wrangler.jsonc
-   npx wrangler secret put WP_USERNAME -c wrangler.jsonc
-   npx wrangler secret put WP_APP_PASSWORD -c wrangler.jsonc
+   npx wrangler secret put WP_AGENT_USERNAME -c wrangler.jsonc
+   npx wrangler secret put WP_AGENT_APP_PASSWORD -c wrangler.jsonc
    ```
    `MCP_API_KEY` must be an independent randomly generated value at least 24 characters long. It is used only between the OAuth-validated handler and the internal WordPress bridge, **not** placed in the plugin manifest.
 8. Test the **OAuth-protected** `https://slims-event-mcp.arkoninteractive.workers.dev/mcp` endpoint from an MCP inspector. Unauthenticated requests must be rejected with a protected-resource authorization challenge. On successful owner authorization, verify `tools/list` and `connection_status`. **Do not test by publishing.**
@@ -51,13 +53,12 @@ The site owner must create a **dedicated WordPress Application Password**. Do th
 - A simple passphrase-protected authorization form is provided for initial single-owner use. **Before production, configure Cloudflare rate limiting and consider moving owner login to Cloudflare Access or a stronger identity provider.** Do not enable broader workspace sharing until stronger account identity and per-user authorization exist.
 - Do not add the dedicated WordPress credential to Cloudflare page variables, GitHub secrets that build untrusted pull requests, or ChatGPT messages. Use Worker encrypted secrets.
 - `upload_flyer` accepts base64 JPEG/PNG/WebP up to 5 MiB and validates file signatures. Some ChatGPT surfaces do not pass uploaded file bytes directly into MCP arguments; add a supported file attachment workflow if needed.
-- Publishing is separate from creating or editing drafts and requires the exact `PUBLISH <id>` confirmation value for that draft. User approval must precede calling the tool.
+- A request to carry out a defined batch covers its clear additions and removals. The caller supplies `PUBLISH <id>` for each verified draft. A review-only request permits reads and previews only.
 - Avoid edits to locked imported recurrence data, as those event dates are preserved in the occurrence table.
-- **No production deployment or WordPress authentication has been verified**. Code committed to GitHub is not the same as an operational connection.
 
 ## Tool list
 
-`connection_status`, `list_events`, `get_event`, `list_categories`, `create_event_draft`, `update_event_draft`, `upload_flyer`, `preview_event`, `publish_event`.
+`connection_status`, `list_events`, `get_event`, `get_media`, `list_categories`, `create_event_draft`, `update_event_draft`, `update_existing_event`, `reschedule_event`, `unpublish_event`, `set_series_flyer_from`, `upload_flyer`, `preview_event`, `publish_event`.
 
 
 ## Guarded live calendar changes
@@ -73,13 +74,17 @@ to this repository or replace the auth Worker when deploying resource-only edits
   approval, and preserving unrelated recurring occurrences.
 - `reschedule_event` moves one upcoming, published, unlocked one-off in place.
   Supply the fingerprint from `get_event`, the new local date, and optional times.
-- `unpublish_event` requests a return to draft without deleting the original
-  record. A pending owner approval is not a completed change.
+- Arkon Event Manager 3.3.0 for WordPress adds **Events > Settings > Event Agent > One-off cancellations**.
+  Enabling it allows `unpublish_event` with the current fingerprint to return
+  one upcoming, unlocked, published one-off to draft. The event ID, metadata and
+  flyer stay available. Repeat rules, locked dates and past events are excluded.
+  Disabling it restores the approval queue. A pending result leaves the show live.
+  Generic status and trash operations retain their own approval rules.
 - `set_series_flyer_from` changes the flyer starting on an exact upcoming date on a rule-driven series. Earlier dates retain their artwork; a later changeover takes precedence. Pass media ID 0 to clear a changeover.
 - Use `dry_run: true` first. Read back both the event and the resulting calendar
   dates after execution. Do not use a generic WordPress write or create a second
   post as fallback. Only mark a source tracker line complete after verification.
 - After deploying, verify OAuth, tool discovery, and the existing read/preview
-  routes as well as both new dry runs. Keep the prior deploy and plugin backup
+  routes as well as checked calendar dry runs. Keep the prior deploy and plugin backup
   available for rollback. Do not attempt a production test mutation on an event
   that has not been approved.

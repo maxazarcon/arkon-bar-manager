@@ -31,13 +31,13 @@ var TOOL_SPEC = [
   { name: "get_media", description: "Read an existing image attachment by ID to reuse uploaded flyers. Agent mode only. Does not upload or change files.", inputSchema: writable({ id: n("Media Library image attachment ID") }), annotations: { readOnlyHint: true } },
   { name: "update_existing_event", description: "Edit details, times or an existing flyer on a saved event, including published events. Requires its current fingerprint from get_event. Preserves dates, recurrence and status. Time edits affect the series; classifier may hold for owner review. Never bypasses approval. Agent mode only.", inputSchema: writable({ id: n("Existing event ID"), fingerprint: s("Exact fingerprint from get_event"), ...existingFields, dry_run: { type: "boolean", description: "Classify only; write nothing" } }) },
   { name: "reschedule_event", description: "Move an upcoming published one-off on Slim's calendar while preserving its post ID and artwork. Optional times; requires current fingerprint. Preview with dry_run. Agent mode only; keeps WordPress duplicate and approval checks.", inputSchema: writable({ ...calendarFields, date: s("New local date YYYY-MM-DD"), start_time: fields.start_time, end_time: fields.end_time }) },
-  { name: "unpublish_event", description: "Request that a published upcoming one-off be returned to draft without deleting it. The WordPress approval screen decides whether to apply; a pending request is not unpublished. Preview with dry_run. Agent mode only.", inputSchema: writable(calendarFields), annotations: { destructiveHint: true } },
+  { name: "unpublish_event", description: "Return one upcoming, unlocked, published event to draft in an authorized calendar batch. Use the current get_event fingerprint and preview with dry_run. Preserves the post and flyer. Sites with delegated cancellations apply it directly. An approval_required response leaves it live. Agent mode only.", inputSchema: writable(calendarFields), annotations: { destructiveHint: true } },
   { name: "set_series_flyer_from", description: "Set a flyer on a published recurring series starting at an exact future occurrence, without changing the earlier artwork, dates or titles. Agent mode only. Use dry_run first. Pass media_id 0 to clear a changeover.", inputSchema: writable({ ...calendarFields, from_date: s("First affected local occurrence date YYYY-MM-DD"), media_id: n("Existing image attachment ID, or 0 to clear") }) },
   { name: "list_categories", description: "Find available event category IDs.", inputSchema: writable({}), annotations: { readOnlyHint: true } },
   { name: "create_event_draft", description: "Create a genuine unpublished WordPress event with proper date, time, metadata, optional recurrence rule and flyer. One recurring event generates its dates; never publishes.", inputSchema: writable(fields) },
   { name: "update_event_draft", description: "Update an existing draft, including its recurrence rule. Omitted recurrence preserves existing dates. Does not publish or edit live events.", inputSchema: writable({ id: { ...n("Draft post ID"), required: true }, ...Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, { ...v, ...(Array.isArray(v.required)?{}:{required:false}) }])) }) },
   { name: "upload_flyer", description: "Upload an image to WordPress Media Library from a base64-encoded jpeg, png or webp, optionally attach it to a draft event.", inputSchema: writable({ filename: s("Image filename ending .jpg, .jpeg, .png or .webp", true), mime_type: { type: "string", enum: ["image/jpeg", "image/png", "image/webp"], description: "Image MIME type", required: true }, base64_data: s("Raw base64-encoded image, maximum 5 MiB decoded", true), event_id: n("Optional draft event ID to set as its featured media") }) },
-  { name: "preview_event", description: "Get the real WordPress draft edit/preview URLs and current event metadata. A screenshot requires a logged-in browser; no simulated image.", inputSchema: writable({ id: { ...n("Draft post ID"), required: true } }), annotations: { readOnlyHint: true } },
+  { name: "preview_event", description: "Get the real WordPress draft edit/preview URLs and current event metadata. Includes the private WordPress-rendered preview when available.", inputSchema: writable({ id: { ...n("Draft post ID"), required: true } }), annotations: { readOnlyHint: true } },
   { name: "publish_event", description: "Publish a reviewed draft when the user authorizes publication, including a clearly identified batch. The caller supplies confirmation PUBLISH <id>; the user need not type that literal phrase. Agent mode uses existing OAuth authorization and an atomic saved-draft fingerprint check, without a second owner web login.", inputSchema: writable({ id: { ...n("Draft post ID"), required: true }, confirmation: s("Must exactly equal PUBLISH followed by a space and this post ID", true) }) }
 ];
 for (const t of TOOL_SPEC) {
@@ -250,7 +250,18 @@ async function tool(name, a, env2) {
       const body = { fingerprint: a.fingerprint };
       for (const key of ["dry_run", ...keys]) if (a[key] !== undefined) body[key] = a[key];
       const route = move ? "reschedule-checked" : flyer ? "flyer-changeover-checked" : "unpublish-checked";
-      return wpRaw(env2, "/wp-json/abm/v1/events/" + a.id + "/" + route, { method: "POST", body, classified: true });
+      const result = await wpRaw(env2, "/wp-json/abm/v1/events/" + a.id + "/" + route, { method: "POST", body, classified: true });
+      if (name === "unpublish_event" && result?.outcome === "applied") {
+        // A dry run projects the same verdict but still returns a live event.
+        const preview = a.dry_run === true;
+        if (Boolean(result.details?.dry_run) !== preview || result.event?.id !== a.id ||
+            result.event.status !== (preview ? "publish" : "draft") ||
+            !validDate(result.event.date) || result.removed?.length !== 1 ||
+            result.removed[0] !== result.event.date || result.added?.length !== 0) {
+          fail("Could not verify the one-off cancellation. Read the event again before retrying.");
+        }
+      }
+      return result;
     }
     case "list_categories": {
       assertFields(a, []);
@@ -357,7 +368,7 @@ export default {
       let result;
       switch (data.method) {
         case "initialize":
-          result = { protocolVersion: "2025-06-18", capabilities: { tools: { listChanged: false } }, serverInfo: { name: "slims-event-manager", version: "0.3.1" } };
+          result = { protocolVersion: "2025-06-18", capabilities: { tools: { listChanged: false } }, serverInfo: { name: "slims-event-manager", version: "0.4.0" } };
           break;
         case "ping":
           result = {};

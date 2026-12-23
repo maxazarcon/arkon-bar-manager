@@ -44,7 +44,7 @@ class ABM_Change_Classifier {
 	 * @param array $after  Same shape, as it would be once applied.
 	 * @param array $ctx    {op:string,today:string,recent_removed:int,locked:bool,
 	 *                      dates_meta_changed:bool,rule_changed:bool,time_changed:bool,
-	 *                      upcoming_times_uniform:bool,date?:string,
+	 *                      upcoming_times_uniform:bool,date?:string,checked_unpublish?:bool,
 	 *                      others:array<string,array<int,string>>} where others maps a
 	 *                      date to the other events on it, id => title.
 	 * @return array{outcome:string,reasons:string[],removed:string[],added:string[],duplicate_of:int}
@@ -135,7 +135,16 @@ class ABM_Change_Classifier {
 		if ( 'trash' === $op ) {
 			$result = self::hold( $result, 'This removes a live event from the calendar.' );
 		} elseif ( ! $is_public ) {
-			$result = self::hold( $result, 'This takes a live event off the calendar.' );
+			// An administrator may delegate just the fingerprint-checked
+			// one-off transition. All other holds and refusals still apply.
+			$delegated = ! empty( $ctx['checked_unpublish'] ) && 'set_status' === $op
+				&& 'publish' === $before['status'] && 'draft' === ( $after['status'] ?? '' )
+				&& empty( $ctx['series'] ) && empty( $ctx['locked'] )
+				&& ! $title_changed && $before_dates === $after_dates
+				&& 1 === count( $before_dates ) && '' !== $today && $before_dates[0] >= $today;
+			if ( ! $delegated ) {
+				$result = self::hold( $result, 'This takes a live event off the calendar.' );
+			}
 		} elseif ( 'publish' === (string) ( $before['status'] ?? '' ) && 'publish' !== (string) ( $after['status'] ?? '' ) ) {
 			// A scheduled event is protected like a live one, but it is not on
 			// the calendar yet. Scheduling an event that is already live hides

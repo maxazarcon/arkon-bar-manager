@@ -3,7 +3,8 @@
   "mcpServers":{
     "slims-event-manager":{
       "type":"streamable-http",
-      "url":"https://slims-event-mcp.arkoninteractive.workers.dev/mcp"
+      "url":"https://slims-event-mcp.arkoninteractive.workers.dev/mcp",
+      "extensions":{"com.openai":{"auth":{"type":"oauth","client":{"mode":"dcr"},"baseScopes":["mcp:read"],"defaultScopes":["mcp:read","mcp:write","offline_access"]}}}
     }
   }
 }

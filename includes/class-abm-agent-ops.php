@@ -289,6 +289,11 @@ class ABM_Agent_Ops {
 			'added'   => $verdict['added'],
 		);
 
+		if ( ! empty( $plan['ctx']['checked_unpublish'] ) ) {
+			$summary['checked_unpublish'] = true;
+			$summary['fingerprint']       = $opts['event_fingerprint'];
+		}
+
 		if ( $dry ) {
 			$result['event']              = $post_id ? self::event_or_null( $post_id ) : null;
 			$result['details']['dry_run'] = true;
@@ -336,6 +341,13 @@ class ABM_Agent_Ops {
 		$result['outcome']  = ABM_Change_Classifier::APPLIED;
 		$result['details']  = (array) ( $applied['details'] ?? array() );
 		$result['event']    = $post_id ? self::event_or_null( $post_id ) : null;
+		if ( ! empty( $plan['ctx']['checked_unpublish'] ) ) {
+			if ( 'draft' !== ( $result['event']['status'] ?? '' ) ) {
+				self::log( $op, $post_id, 'failed', $summary );
+				return new WP_Error( 'abm_unpublish_unverified', __( 'Could not verify draft status. Read the event again before retrying.', 'arkon-bar-manager' ), array( 'status' => 409 ) );
+			}
+			$result['details']['checked_unpublish'] = true;
+		}
 		$summary['details'] = $result['details'];
 
 		self::log( $op, $post_id, 'applied', $summary, (int) ( $opts['change_id'] ?? 0 ), $gone );
@@ -540,6 +552,12 @@ class ABM_Agent_Ops {
 			'upcoming_times_uniform' => true,
 			'others'                 => array(),
 		);
+
+		// Only the checked route supplies both internal options. Neither the
+		// generic status route nor an agent-supplied field can opt in.
+		$ctx['checked_unpublish'] = 'set_status' === $op && 'draft' === ( $p['status'] ?? '' )
+			&& ! empty( $opts['published_one_off'] ) && isset( $opts['event_fingerprint'] )
+			&& in_array( abm_get_setting( 'agent_unpublish_one_off', 0 ), array( 1, '1' ), true );
 
 		$label = $cur['title'];
 		$text  = '';
