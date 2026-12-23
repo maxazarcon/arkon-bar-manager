@@ -20,7 +20,13 @@ The adapter translates these event fields to the restricted `/wp-json/abm/v1` ro
 - `auth-server/src/index.mjs`: OAuth authorization server, restricted to a single owner passphrase. Handles client registration, token issuance, and grants using `OAUTH_KV`.
 - `auth-server/wrangler.jsonc` + `wrangler.jsonc`: distinct Cloudflare Workers.
 - `plugin/`: private ChatGPT plugin manifest and MCP connection. Install only after OAuth is deployed and verified.
-- `skills/slims-event-management/SKILL.md`: skill guidance to bundle with the plugin.
+- [Slim’s event management skill](skills/slims-event-management/SKILL.md) and its offline Google Docs request planner. The complete folder also ships in `plugin/skills/`.
+
+## Work orders
+
+Follow the skill from intake through public verification and the final update to the original Google Doc. The Drive connection handles the work order and original artwork. The WordPress bridge does not need Drive access. The [planner](skills/slims-event-management/scripts/work-order.mjs) only emits revision-checked text highlights for the selected task lines. It has no network access or credentials. Apply the reviewed requests through the Docs connector and skip empty batches.
+
+Edit `skills/slims-event-management/` first, mirror the full folder under `plugin/skills/` and run `npm run check`. The tests compare both copies and exercise the packaged planner. For a workflow-only update, release the skill with the account plugin and refresh any local copy. Leave the Worker and WordPress versions unchanged. Keep real work orders, document IDs, flyer files and audit records out of the public repository.
 
 ## Deploy (requires an authorized operator)
 
@@ -44,8 +50,8 @@ The site owner must create a **dedicated WordPress Application Password**. Do th
    ```
    `MCP_API_KEY` must be an independent randomly generated value at least 24 characters long. It is used only between the OAuth-validated handler and the internal WordPress bridge, **not** placed in the plugin manifest.
 8. Test the **OAuth-protected** `https://slims-event-mcp.arkoninteractive.workers.dev/mcp` endpoint from an MCP inspector. Unauthenticated requests must be rejected with a protected-resource authorization challenge. On successful owner authorization, verify `tools/list` and `connection_status`. **Do not test by publishing.**
-9. Install the private ChatGPT plugin from `plugin/` (bundle `skills/slims-event-management/` under its `skills/` directory), and complete the OAuth authorization in the account connection flow. Test reading an event, creating a draft, and uploading an original flyer. Verify the draft is absent from the public calendar.
-10. After the plugin works, implement an authenticated screenshot renderer using the actual WordPress event template. Until then, `preview_event` returns edit/preview links for a WordPress-authenticated browser, never a fabricated screenshot.
+9. Install the private ChatGPT plugin from `plugin/` and complete OAuth in the account connection flow. Confirm the skill is discoverable and the expected tools are available. Use an isolated site for test writes.
+10. Verify `preview_event` with an authorized draft and check that it stays off the public calendar. If the private WordPress rendering fails, report the error and check the saved record independently.
 
 ## Security and limitations
 

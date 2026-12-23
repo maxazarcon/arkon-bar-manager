@@ -1,0 +1,4 @@
+interface:
+  display_name: "Slim’s Event Manager"
+  short_description: "Update the calendar, flyers and shared work order"
+  default_prompt: "Use $slims-event-management to take care of the latest Slim’s changes and report anything still on hold."
